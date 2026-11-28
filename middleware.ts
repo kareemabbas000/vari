@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { FALLBACK_LANGUAGES, isLocale, LOCALE_COOKIE, type Locale } from '@/lib/i18n/config';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/lib/supabase/config';
+import { STATIC_POST_PATHS } from '@/lib/blog-static-slugs';
 
 /** Old Wix URLs → new routes (kept for existing links and search results). */
 const LEGACY: Record<string, string> = { '/home': '/', '/about': '/studio', '/contacts': '/contact', '/portfolio': '/work' };
@@ -55,6 +56,7 @@ async function registry(maxAge = TTL): Promise<Registry> {
   return value;
 }
 
+
 /** First path segments the site has (after the language): sections plus builder pages. */
 const SECTIONS = new Set(['', 'work', 'services', 'studio', 'contact', 'privacy', 'newsletter', 'blog', 'builder-preview']);
 async function exists(segment: string) {
@@ -66,7 +68,7 @@ async function exists(segment: string) {
 const BLOG_SUB = new Set(['page', 'category', 'author', 'rss.xml']);
 async function itemExists(locale: string, section: string | undefined, slug: string | undefined) {
   if (!slug) return true;
-  const has = (r: Registry) => (section === 'blog' ? BLOG_SUB.has(slug) || r.posts.has(`${locale}/${slug}`) : section === 'work' ? r.projects.has(slug) : true);
+  const has = (r: Registry) => (section === 'blog' ? BLOG_SUB.has(slug) || STATIC_POST_PATHS.has(`${locale}/${slug}`) || r.posts.has(`${locale}/${slug}`) : section === 'work' ? r.projects.has(slug) : true);
   // An empty list means the database could not be read: let the page decide.
   const ready = (r: Registry) => (section === 'blog' ? r.posts.size > 0 : r.projects.size > 0);
   const reg = await registry();

@@ -2,6 +2,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, pick } from '@/lib/cms';
 import { FAIL_HARD, cmsCache } from '@/lib/cms-tag';
 import { localizePath, type Locale } from '@/lib/i18n/config';
 import { getLanguages } from '@/lib/i18n/languages';
+import { getStaticPost, getStaticPostSlugs } from '@/lib/blog-static';
 
 /**
  * Public blog data. Row Level Security only returns posts that are published with a
@@ -89,6 +90,12 @@ export async function getPosts(locale: Locale): Promise<PostCard[]> {
 
 export async function getPost(locale: Locale, slug: string): Promise<Post | null> {
   if (!/^[a-z0-9-]{1,120}$/.test(slug)) return null;
+  // Articles kept in the code (lib/blog-static): same page, never in the lists or the panel.
+  const fixed = getStaticPost(locale, slug);
+  if (fixed) {
+    const { authorSlug, ...rest } = fixed;
+    return { ...rest, author: (await getAuthor(locale, authorSlug)) ?? undefined };
+  }
   const rows = await rest<Row[]>(`blog_post_translations?select=${CARD},html,takeaways,seo_title,seo_description,post_id&locale=eq.${locale}&slug=eq.${slug}&ready=eq.true&limit=1`);
   const r = rows?.[0];
   if (!r?.post) return null;
@@ -121,10 +128,13 @@ export async function getAuthor(locale: Locale, slug: string): Promise<BlogAutho
   return toAuthor(rows?.[0], locale) ?? null;
 }
 
-/** Every live post in every language (sitemap, RSS). */
+/** Every live post in every language, including the code articles (sitemap, prebuilt pages). */
 export async function getAllPostSlugs(): Promise<{ id: string; locale: Locale; slug: string; updatedAt: string }[]> {
   const rows = await rest<Row[]>('blog_post_translations?select=locale,slug,updated_at,post:blog_posts!inner(id,updated_at)&ready=eq.true');
-  return (rows ?? []).filter((r) => r.post).map((r) => ({ id: r.post.id, locale: r.locale, slug: r.slug, updatedAt: r.updated_at > r.post.updated_at ? r.updated_at : r.post.updated_at }));
+  return [
+    ...(rows ?? []).filter((r) => r.post).map((r) => ({ id: r.post.id as string, locale: r.locale as Locale, slug: r.slug as string, updatedAt: (r.updated_at > r.post.updated_at ? r.updated_at : r.post.updated_at) as string })),
+    ...getStaticPostSlugs(),
+  ];
 }
 
 /** hreflang for a post: only the languages it is actually translated into. */

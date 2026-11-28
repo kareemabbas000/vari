@@ -10,6 +10,9 @@ import { mediaSrcSet, selfHostHtmlImages } from '@/lib/image-loader';
 
 export type TocItem = { id: string; text: string; level: 2 | 3 };
 
+/** External sites the studio recommends: their links keep the referrer (see the a transform). */
+const KEEP_REFERRER = /^https:\/\/(www\.)?chatmizer\.com(\/|$)/i;
+
 const VIDEO_HOSTS = ['www.youtube-nocookie.com', 'www.youtube.com', 'player.vimeo.com'];
 
 export function slugifyHeading(text: string) {
@@ -56,7 +59,9 @@ export function renderArticle(html: string, localize: (path: string) => string, 
       a: (tag, attribs): sanitizeHtml.Tag => {
         const href = (attribs.href || '').trim();
         if (/^https?:\/\//i.test(href) && !/^https?:\/\/(www\.)?vari-studio\.com/i.test(href)) {
-          return { tagName: 'a', attribs: { href, target: '_blank', rel: 'noopener noreferrer' } };
+          // Recommended sites keep the referrer, so they can see the visits came from here.
+          // Every external link is followed (no nofollow); only the referrer differs.
+          return { tagName: 'a', attribs: { href, target: '_blank', rel: KEEP_REFERRER.test(href) ? 'noopener' : 'noopener noreferrer' } };
         }
         if (href.startsWith('/') && !hasLocale(href)) return { tagName: 'a', attribs: { href: localize(href) } };
         return { tagName: 'a', attribs: { href } };

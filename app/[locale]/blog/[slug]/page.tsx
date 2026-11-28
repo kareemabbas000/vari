@@ -13,6 +13,7 @@ import { absoluteMediaUrl, ogImageUrl } from '@/lib/image-loader';
 import PostCard, { BlogCta } from '@/components/blog/PostCard';
 import { ConsultInline, ConsultSideCard, projectTypeFor } from '@/components/consult/ConsultInline';
 import ConsultNudge from '@/components/consult/ConsultNudge';
+import { FURTHER_READING, getStaticReading } from '@/lib/blog-static';
 import { ReadingProgress, ShareBar, Toc } from '@/components/blog/ArticleUi';
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -70,6 +71,8 @@ export default async function ArticlePage({ params }: Props) {
   const url = `${BASE}${href(`/blog/${post.slug}`)}`;
   const related = [...all.filter((p) => p.id !== post.id && p.category?.slug === post.category?.slug), ...all.filter((p) => p.id !== post.id && p.category?.slug !== post.category?.slug)].slice(0, 3);
   const minutes = readingMinutes(post.words);
+  // Guides kept in the code are not in the blog lists; every other article links to them here.
+  const reading = getStaticReading(l).filter((r) => r.slug !== post.slug);
   const projectType = projectTypeFor(post.category?.slug);
   // Split before the middle section heading (or keep the offer after the text when it is short).
   const cuts = [...html.matchAll(/<h2[\s>]/g)].map((m) => m.index ?? 0);
@@ -198,6 +201,18 @@ export default async function ArticlePage({ params }: Props) {
             <div className="post-body" dangerouslySetInnerHTML={{ __html: bodyStart }} />
             <ConsultInline t={t} title={post.title} projectType={projectType} />
             {bodyEnd && <div className="post-body" dangerouslySetInnerHTML={{ __html: bodyEnd }} />}
+
+            {reading.length > 0 && (
+              <aside className="mt-16 border-l-2 border-gold/60 pl-6" aria-label={FURTHER_READING[l] ?? FURTHER_READING.en}>
+                <p className="label text-gold">{FURTHER_READING[l] ?? FURTHER_READING.en}</p>
+                {reading.map((r) => (
+                  <Link key={r.slug} href={href(`/blog/${r.slug}`)} className="group mt-3 block">
+                    <span className="display block text-[1.35rem] leading-snug text-bone group-hover:text-gold">{r.title}</span>
+                    <span className="mt-2 block text-[0.95rem] leading-relaxed text-bone/60">{r.excerpt}</span>
+                  </Link>
+                ))}
+              </aside>
+            )}
 
             {post.faq.length > 0 && (
               <section className="mt-20 border-t border-gold/20 pt-10" aria-labelledby="faq-title">
